@@ -1,0 +1,51 @@
+name: Publish approved forecast
+on:
+  workflow_dispatch:
+    inputs:
+      payload_gz_b64:
+        description: "Gzip + base64 of privately staged public HTML (never raw or private data)"
+        required: true
+        type: string
+      sha256:
+        description: "SHA-256 of staged public HTML bytes"
+        required: true
+        type: string
+permissions: {}
+concurrency:
+  group: btww-public-pages
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Validate approved public artifact
+        env:
+          BTWW_PAYLOAD: ${{ inputs.payload_gz_b64 }}
+          BTWW_SHA: ${{ inputs.sha256 }}
+        run: python3 verify_release.py
+      - name: Upload only validated static HTML
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+          retention-days: 1
+  deploy:
+    needs: build
+    permissions:
+      pages: write
+      id-token: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy validated Pages artifact
+        id: deployment
+        uses: actions/deploy-pages@v4
