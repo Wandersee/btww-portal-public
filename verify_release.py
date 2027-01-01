@@ -14,8 +14,10 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-VERSION = "0.3.5-public-candidate"
-SKELETON = "6e69f976b84183e6c5b2c8ec6561c7d1e7a5eaa50eafefff9347bee54481ffeb"
+PREVIOUS = "0.3.5-public-candidate"
+PREVIOUS_HASH = "6e69f976b84183e6c5b2c8ec6561c7d1e7a5eaa50eafefff9347bee54481ffeb"
+VERSION = "0.3.6-public-candidate"
+SKELETON = "2b359c2382b87f0958a1898863b98dcd856b89eb0aa8da41554b36a28f9d1db6"
 LEGACY_VERSION = "0.3.4-public-candidate"
 LEGACY_SKELETON = "21466188b5225fe2dc8c74dc764de33e80eed69996c64be5c4abef03cdf41613"
 MODELS = {"ecmwf_ifs", "ncep_gfs_global", "icon_global"}
@@ -52,7 +54,7 @@ def verify(encoded, expected, now):
     sk,p=skeleton_and_json(raw.decode("utf-8"))
     check(set(p)=={"mode","version","cutoff","published_at","dates","sources","intervals","model_status","automatic","manual","rain_summary","observation_status"})
     legacy=p["version"]==LEGACY_VERSION
-    check(p["mode"]=="public_static" and ((legacy and sk==LEGACY_SKELETON) or (p["version"]==VERSION and sk==SKELETON)))
+    check(p["mode"]=="public_static" and ((legacy and sk==LEGACY_SKELETON) or (p["version"]==PREVIOUS and sk==PREVIOUS_HASH) or (p["version"]==VERSION and sk==SKELETON)))
     cut,pub=ts(p["cutoff"]),ts(p["published_at"])
     check(cut<=pub<=now and now-cut<=timedelta(hours=2) and cut.astimezone(TZ).date()==now.astimezone(TZ).date())
     day=cut.astimezone(TZ).date()
@@ -73,7 +75,7 @@ def verify(encoded, expected, now):
         check(type(x["mm"]) in (int,float) and math.isfinite(x["mm"]) and x["mm"]>=0)
         latest=ts(p["sources"][x["model"]]["available"])
         capture=latest if legacy else ts(x["capture"])
-        check(capture<=latest and cut-capture<=timedelta(hours=24) and (capture==latest or a>=capture))
+        check(capture<=latest and cut-capture<=timedelta(hours=48 if p["version"]==VERSION and b<=cut else 24) and (capture==latest or a>=capture))
         check(type(x["prospective"]) is bool and x["prospective"]==(a>=capture))
         key=(x["model"],a);check(key not in actual)
         actual[key]=x["prospective"] and now-capture<=timedelta(hours=16)
